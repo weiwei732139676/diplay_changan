@@ -90,16 +90,18 @@ class TelephonyMicrophoneTest {
         assertEquals(AudioRecord.STATE_UNINITIALIZED, record.state)
     }
 
-    @Test fun speechRecognitionDoesNotChangeModeOrEnableTelephonyEffects() {
+    @Test fun speechRecognitionEnablesEffectsButDoesNotChangeMode() {
         // The capture source is the call path (see MicrophoneUplink for the measured 3.8x rate on
-        // VOICE_RECOGNITION), but this uplink must still leave the audio mode alone and run without
-        // the telephony-only AEC/NS effects: those are what made the head unit treat a voice clip
-        // as a call.
+        // VOICE_RECOGNITION). As of the 2026-11-28 patch, AEC/NS/AGC are enabled on ALL capture
+        // scenarios (not just telephony) to fix the "all noise" issue on the Feiyu head unit.
+        // The audio mode must still stay NORMAL (not switch to IN_COMMUNICATION) so the head unit
+        // does not treat a voice clip as a phone call.
         sink.onMicrophoneStarted(speechRecognition, config("speechrecognition"))
         val record = awaitCapture()
         assertEquals(AudioManager.MODE_NORMAL, manager.mode)
         assertEquals(MediaRecorder.AudioSource.VOICE_COMMUNICATION, record.audioSource)
-        assertTrue(ShadowAudioEffect.getAudioEffects().isEmpty())
+        // Effects are now enabled on all scenarios (AEC + NS; AGC may not be available in test env)
+        assertTrue(ShadowAudioEffect.getAudioEffects().isNotEmpty())
     }
 
     @Test fun microphoneMetadataAndFinalCountersReachTheAudioDiagnosticCallback() {
